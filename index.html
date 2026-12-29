@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>আমার শহর</title>
+<meta name="theme-color" content="#1d7a5f">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:system-ui,sans-serif;color:#123;height:100dvh;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(#7ec8f5,#d9f3ff)}
+header{background:#1d7a5f;color:#fff;padding:8px 12px;display:flex;justify-content:space-between;font-weight:700}
+#tabs{display:flex;gap:6px;padding:6px}
+#tabs button{flex:1;border:0;border-radius:10px;padding:8px 2px;font-size:14px;font-weight:700;background:#fff;color:#123}
+#tabs .on{background:#ffcf3f}
+#goal{margin:0 6px;padding:6px 10px;background:#fff;border-radius:10px;font-size:14px;text-align:center}
+#wrap{flex:1;min-height:0;position:relative}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+#zoom button{width:42px;height:42px;border:0;border-radius:50%;background:#fff;font-size:20px;color:#123;box-shadow:0 2px 5px #0004}
+#msg{position:absolute;left:8px;right:60px;top:8px;background:#fffd;border-radius:10px;padding:8px;font-size:15px;font-weight:700;display:none}
+#bar{display:flex;gap:6px;overflow-x:auto;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:#fff;min-height:96px}
+.b{flex:0 0 80px;border:3px solid transparent;border-radius:12px;background:#eef4f2;padding:4px 2px;font-size:12px;color:#123}
+.b b{display:block;font-size:24px}
+.b.on{border-color:#1d7a5f;background:#d5f2e6}
+.b.lock{opacity:.45}
+#pop{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
+#card{background:#fff;border-radius:18px;padding:18px;width:100%;max-width:340px;text-align:center;font-size:18px;max-height:90dvh;overflow:auto}
+#card button{display:block;width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#1d7a5f;color:#fff;font-size:18px}
+.big{font-size:60px}
+</style>
+</head>
+<body>
+<header><span id="money"></span><span id="stars"></span><span id="inc"></span></header>
+<div id="tabs"><button id="tCity" class="on">🏙️ শহর</button><button id="tArt">🎨 নকশা</button><button id="tRead">📖 পড়ো</button></div>
+<div id="goal"></div>
+<div id="wrap"><canvas id="cv"></canvas><div id="msg"></div>
+<div id="zoom"><button id="zin">➕</button><button id="zout">➖</button><button id="rot">🔄</button></div></div>
+<div id="bar"></div>
+<div id="pop"><div id="card"></div></div>
+<script>
+const N=13,KEY='amarShohor2';
+// id, emoji, বাংলা, English, দাম, আয়, রং, উচ্চতা, ছাদ, পড়ার বাক্য
+const ITEMS=[
+['road','🛣️','রাস্তা','Road',10,0,'#59616e',.06,0,'রাস্তা দিয়ে গাড়ি চলে।'],
+['tree','🌳','গাছ','Tree',30,1,'#3fa34d',1,0,'গাছ আমাদের অক্সিজেন দেয়।'],
+['house','🏠','বাড়ি','House',100,4,'#f2b880',.7,1,'বাড়িতে আমরা থাকি।'],
+['park','🌷','পার্ক','Park',200,7,'#6fcf6f',.15,0,'পার্কে শিশুরা খেলা করে।'],
+['shop','🏪','দোকান','Shop',400,16,'#ef6f8f',.8,0,'দোকানে জিনিস কেনা যায়।'],
+['farm','🌾','খামার','Farm',700,28,'#d9b44a',.3,0,'কৃষক খামারে ফসল ফলান।'],
+['school','🏫','স্কুল','School',1200,50,'#f4d35e',1,1,'আমি স্কুলে পড়তে যাই।'],
+['library','📚','পাঠাগার','Library',1800,75,'#b08968',1,1,'পাঠাগারে অনেক বই থাকে।'],
+['hospital','🏥','হাসপাতাল','Hospital',2500,105,'#f4f4f8',1.5,0,'অসুখ হলে আমরা হাসপাতালে যাই।'],
+['police','🚓','থানা','Police Station',3200,135,'#5b7bd5',1,0,'পুলিশ আমাদের নিরাপদ রাখেন।'],
+['fire','🚒','ফায়ার স্টেশন','Fire Station',4000,170,'#e5533d',1,0,'দমকল কর্মী আগুন নেভান।'],
+['office','🏢','অফিস','Office',5500,240,'#56b6c4',2.2,0,'অফিসে মানুষ কাজ করে।'],
+['factory','🏭','কারখানা','Factory',8000,360,'#9a8c98',1.1,0,'কারখানায় জিনিস তৈরি হয়।'],
+['mosque','🕌','মসজিদ','Mosque',10000,430,'#e9f5db',.9,2,'মসজিদে মানুষ নামাজ পড়ে।'],
+['tower','🏙️','টাওয়ার','Tower',14000,650,'#48a9a6',3.4,0,'টাওয়ার অনেক উঁচু হয়।'],
+['stadium','🏟️','স্টেডিয়াম','Stadium',20000,900,'#c9ada7',.6,0,'স্টেডিয়ামে খেলা হয়।'],
+['air','✈️','বিমানবন্দর','Airport',30000,1500,'#adb5bd',.5,0,'বিমানবন্দরে উড়োজাহাজ নামে।'],
+['rocket','🚀','রকেট','Rocket',60000,3200,'#ffffff',2.8,0,'রকেট মহাকাশে যায়।'],
+['statue','🏆','সোনার ট্রফি','Trophy',0,5000,'#ffcf3f',1.6,0,'তুমি শহরের সেরা নির্মাতা!'],
+['del','🧹','মুছুন','Remove',0,0,'#fff',0,0,'']
+].map(a=>({id:a[0],e:a[1],n:a[2],en:a[3],c:a[4],i:a[5],col:a[6],h:a[7],roof:a[8],t:a[9]}));
+const get=id=>ITEMS.find(x=>x.id===id);
+// লক্ষ্য: [আইটেম, মোট সংখ্যা]
+const GOALS=[['house',3],['road',5],['tree',4],['shop',2],['park',2],['farm',2],['house',8],['school',1],['road',15],['library',1],['hospital',1],['tree',10],['police',1],['fire',1],['office',2],['factory',2],['shop',5],['mosque',1],['tower',2],['school',3],['stadium',1],['air',1],['road',30],['tower',5],['rocket',1]];
+const reward=k=>Math.round(150*Math.pow(1.27,k)/10)*10;
+const COLORS=[['লাল','Red','#e63946'],['কমলা','Orange','#f77f00'],['হলুদ','Yellow','#ffd60a'],['সবুজ','Green','#2a9d4b'],['নীল','Blue','#1d6fd6'],['বেগুনি','Purple','#8338ec'],['গোলাপি','Pink','#ff70a6'],['সাদা','White','#ffffff'],['কালো','Black','#333333']];
+const PATTERNS=[
+ ['ভালোবাসা (Heart)','#e63946',['.XX...XX.','XXXX.XXXX','XXXXXXXXX','XXXXXXXXX','.XXXXXXX.','..XXXXX..','...XXX...','....X....']],
+ ['তারা (Star)','#ffd60a',['....X....','...XXX...','XXXXXXXXX','.XXXXXXX.','..XXXXX..','.XXX.XXX.','.X.....X.']],
+ ['ঘর (Home)','#f77f00',['....X....','...XXX...','..XXXXX..','.XXXXXXX.','XXXXXXXXX','.XX...XX.','.XX...XX.','.XX...XX.']],
+ ['অক্ষর A','#1d6fd6',['...XXX...','..XX.XX..','.XX...XX.','.XX...XX.','.XXXXXXX.','.XX...XX.','.XX...XX.']],
+ ['সংখ্যা ৫ (Five)','#8338ec',['XXXXXXX','XX.....','XX.....','XXXXXX.','.....XX','.....XX','XXXXXX.']],
+ ['গাছ (Tree)','#2a9d4b',['....X....','...XXX...','..XXXXX..','...XXX...','..XXXXX..','.XXXXXXX.','....X....','....X....']]
+];
+const $=id=>document.getElementById(id),arr=v=>Array(N*N).fill(v);
+const fresh=()=>({money:500,cells:arr(null),art:arr(null),goal:0,stars:0,pat:-1,done:[],won:false,seen:[]});
+let s=fresh(),mode='city',sel='house',color=0,rot=0,zoom=1.15,px=0,py=0;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+try{
+ const v=JSON.parse(localStorage.getItem(KEY));
+ if(v&&v.cells.length===N*N)s=v;
+ else{const o=JSON.parse(localStorage.getItem('amarShohor1'));if(o){s.money+=o.money;o.cells.forEach((c,k)=>{if(c)s.cells[(3+(k/7|0))*N+3+k%7]=c})}}
+}catch(e){}
+const near=k=>{const x=k%N,y=k/N|0;return[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>x+a>=0&&x+a<N&&y+b>=0&&y+b<N&&s.cells[(y+b)*N+x+a]==='road')};
+const income=()=>s.cells.reduce((t,id,k)=>id?t+get(id).i*(near(k)?2:1):t,0);
+const count=id=>s.cells.filter(c=>c===id).length;
+const say=t=>{const m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(()=>m.style.display='none',3500)};
+function pop(html,buttons){
+ $('card').innerHTML=html;
+ buttons.forEach(([label,fn])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{$('pop').style.display='none';fn&&fn()};$('card').appendChild(b)});
+ $('pop').style.display='flex';
+}
+// ---------- থ্রিডি আঁকা ----------
+const cv=$('cv'),g=cv.getContext('2d');let W,H,T;
+function size(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);draw()}
+const turn=(x,y)=>rot===0?[x,y]:rot===1?[N-y,x]:rot===2?[N-x,N-y]:[y,N-x];
+function pt(x,y,z){const[a,b]=turn(x,y);if(mode==='art')return[W/2+px+(a-N/2)*T*1.9,H/2+py+(b-N/2)*T*1.7-(z||0)*T];return[W/2+px+(a-b)*T,H/2+py+(a+b-N)*T/2-(z||0)*T]}
+function poly(p,fill){g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();g.fillStyle=fill;g.fill()}
+const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);return`rgb(${[16,8,0].map(b=>Math.min(255,(n>>b&255)*f)|0)})`};
+function box(x,y,w,d,z,h,col,win){
+ const c=[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];
+ const sides=c.map((p,i)=>[p,c[(i+1)%4]]).map(([a,b])=>({a,b,A:pt(...a,z),B:pt(...b,z)})).filter(f=>f.B[0]<f.A[0]);
+ sides.forEach(f=>{
+  const left=(f.A[1]+f.B[1])/2,mid=pt(x+w/2,y+d/2,z)[0];
+  poly([f.A,f.B,pt(...f.b,z+h),pt(...f.a,z+h)],shade(col,(f.A[0]+f.B[0])/2<mid?.82:.62));
+  if(win)for(let v=z+.18;v<z+h-.2;v+=.36)for(const u of[.18,.6]){
+   const q=(t,zz)=>pt(f.a[0]+(f.b[0]-f.a[0])*t,f.a[1]+(f.b[1]-f.a[1])*t,zz);
+   poly([q(u,v),q(u+.22,v),q(u+.22,v+.2),q(u,v+.2)],'#fff6b0')}
+ });
+ poly(c.map(p=>pt(...p,z+h)),shade(col,1.08));
+}
+function ball(x,y,z,r,col){const[a,b]=pt(x,y,z),R=r*T,gr=g.createRadialGradient(a-R*.3,b-R*.3,1,a,b,R);gr.addColorStop(0,shade(col,1.4));gr.addColorStop(1,shade(col,.7));g.fillStyle=gr;g.beginPath();g.arc(a,b,R,0,7);g.fill()}
+function sign(x,y,z,text,sz){const[a,b]=pt(x,y,z);g.font=`${sz}px system-ui`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#000';g.fillText(text,a,b)}
+function building(it,x,y){
+ const i=it.id,c=it.col;
+ if(i==='road'){box(x,y,1,1,0,.05,c);poly([[.45,.3],[.55,.3],[.55,.7],[.45,.7]].map(p=>pt(x+p[0],y+p[1],.06)),'#fff');return}
+ if(i==='tree'){box(x+.42,y+.42,.16,.16,0,.45,'#8a5a32');ball(x+.5,y+.5,.75,.55,c);ball(x+.5,y+.5,1.15,.38,c);return}
+ if(i==='park'){box(x,y,1,1,0,.08,c);[[.25,.3],[.7,.25],[.35,.75]].forEach(p=>ball(x+p[0],y+p[1],.18,.13,'#ff5d8f'));ball(x+.7,y+.7,.4,.28,'#2a9d4b');return}
+ if(i==='farm'){box(x,y,1,1,0,.08,'#9c6b3f');for(let k=.12;k<.9;k+=.22)box(x+.08,y+k,.84,.08,.08,.16,c);return}
+ if(i==='rocket'){box(x+.1,y+.1,.8,.8,0,.2,'#777f8c');box(x+.32,y+.32,.36,.36,.2,1.7,c,1);ball(x+.5,y+.5,2.1,.27,'#e63976');sign(x+.5,y+.5,2.7,'🚀',T*.9);return}
+ if(i==='statue'){box(x+.2,y+.2,.6,.6,0,.5,'#8d99ae');box(x+.4,y+.4,.2,.2,.5,.4,c);ball(x+.5,y+.5,1.15,.35,c);sign(x+.5,y+.5,1.8,'⭐',T*.8);return}
+ if(i==='stadium'){box(x+.02,y+.02,.96,.96,0,.5,c);poly([[.2,.2],[.8,.2],[.8,.8],[.2,.8]].map(p=>pt(x+p[0],y+p[1],.56)),'#3fa34d');sign(x+.5,y+.5,.9,it.e,T*.6);return}
+ if(i==='air'){box(x,y,1,1,0,.06,'#59616e');box(x+.1,y+.1,.35,.8,.06,.45,c,1);box(x+.18,y+.18,.18,.18,.5,.7,'#e9ecef');sign(x+.7,y+.6,.35,'✈️',T*.85);return}
+ box(x+.1,y+.1,.8,.8,0,it.h,c,1);
+ const z=it.h;
+ if(it.roof===1){const q=[[.02,.02],[.98,.02],[.98,.98],[.02,.98]],top=pt(x+.5,y+.5,z+.55);
+  q.map((p,k)=>[p,q[(k+1)%4]]).map(([a,b])=>[pt(x+a[0],y+a[1],z),pt(x+b[0],y+b[1],z)]).sort((a,b)=>a[0][1]+a[1][1]-b[0][1]-b[1][1]).forEach(([a,b])=>poly([a,b,top],shade('#c0453a',(a[0]+b[0])/2<top[0]?1:.75)))}
+ if(it.roof===2){ball(x+.5,y+.5,z+.15,.42,'#2a9d8f');box(x+.12,y+.12,.14,.14,z,.9,'#ffffff')}
+ if(i==='factory'){box(x+.2,y+.2,.17,.17,z,.8,'#6d597a');ball(x+.28,y+.28,z+1.05,.16,'#dddddd');ball(x+.4,y+.2,z+1.3,.2,'#eeeeee')}
+ sign(x+.5,y+.5,z+(it.roof===1?.75:it.roof===2?.85:.35),it.e,T*.6);
+}
+function draw(){
+ if(!W)return;
+ T=Math.min(W/(2*N+1),H/(N+4))*zoom;
+ g.clearRect(0,0,W,H);
+ poly([pt(0,0,-.5),pt(N,0,-.5),pt(N,N,-.5),pt(0,N,-.5)],'#0002');
+ box(0,0,N,N,-.45,.45,mode==='city'?'#7a9a4a':'#8d99ae');
+ const order=[...Array(N*N).keys()].sort((a,b)=>pt(a%N+.5,(a/N|0)+.5)[1]-pt(b%N+.5,(b/N|0)+.5)[1]);
+ order.forEach(k=>{const x=k%N,y=k/N|0;poly([pt(x+.03,y+.03),pt(x+.97,y+.03),pt(x+.97,y+.97),pt(x+.03,y+.97)],mode==='city'?((x+y)%2?'#8fd66c':'#83cc60'):((x+y)%2?'#eef1f6':'#dfe4ec'))});
+ if(mode==='art'&&s.pat>=0){const p=PATTERNS[s.pat];eachPat(p,k=>{const x=k%N,y=k/N|0;g.globalAlpha=.35;poly([pt(x,y),pt(x+1,y),pt(x+1,y+1),pt(x,y+1)],p[1]);g.globalAlpha=1})}
+ order.forEach(k=>{
+  const x=k%N,y=k/N|0;
+  if(mode==='art'){const a=s.art[k];if(a)for(let z=0;z<a.length;z++)box(x+.05,y+.05,.9,.9,z*.6,.56,COLORS[a[z]][2])}
+  else if(s.cells[k]){building(get(s.cells[k]),x,y);if(get(s.cells[k]).i&&near(k))sign(x+.85,y+.85,.2,'×2',Math.max(8,T*.45))}
+ });
+}
+function eachPat(p,fn){const rows=p[2],ox=(N-rows[0].length)>>1,oy=(N-rows.length)>>1;rows.forEach((r,y)=>[...r].forEach((c,x)=>{if(c==='X')fn((oy+y)*N+ox+x)}))}
+// ---------- খেলার নিয়ম ----------
+function hud(){
+ $('money').textContent='💰 $'+Math.floor(s.money);$('stars').textContent='⭐ '+s.stars;$('inc').textContent='+$'+income()+'/সে.';
+ if(mode==='art'){$('goal').textContent=s.pat<0?'🎨 ইচ্ছেমতো বানাও! একই ঘরে আবার চাপলে উঁচু হবে (৫ তলা)':`🧩 ${PATTERNS[s.pat][0]}: হালকা রঙের ঘরগুলো ভরো`;return}
+ const gl=GOALS[s.goal];
+ $('goal').textContent=gl?`🎯 লক্ষ্য ${s.goal+1}/${GOALS.length}: ${gl[1]}টি ${get(gl[0]).n} (${get(gl[0]).en}) বানাও — ${count(gl[0])}/${gl[1]} • পুরস্কার $${reward(s.goal)}`:'🏆 সব লক্ষ্য শেষ! তুমি শহরের সেরা নির্মাতা';
+}
+function checkGoal(){
+ let got=0;
+ while(s.goal<GOALS.length&&count(GOALS[s.goal][0])>=GOALS[s.goal][1]){const r=reward(s.goal);s.money+=r;got+=r;s.stars++;s.goal++}
+ if(s.goal===GOALS.length&&!s.won){
+  s.won=true;s.money+=100000;s.stars+=20;bar();
+  pop('<div class="big">🏆🎉</div><b>অভিনন্দন!</b><p>তুমি সব লক্ষ্য পূরণ করেছ।<br>পুরস্কার: সোনার ট্রফি, $100000 আর ২০টি তারা!</p><p>Well done! You are the best builder.</p>',[['ট্রফি শহরে বসাও',()=>{sel='statue';bar()}]]);
+ }else if(got){say(`🎉 সাবাশ! পুরস্কার $${got} আর ⭐`);bar()}
+}
+function tapCell(k){
+ if(mode==='art'){
+  const a=s.art[k]||[];
+  if(color<0){a.pop();s.art[k]=a.length?a:null}
+  else if(s.pat>=0){s.art[k]=[color]}
+  else if(a.length<5){a.push(color);s.art[k]=a}
+  if(s.pat>=0){let all=true;eachPat(PATTERNS[s.pat],c=>{if(!s.art[c])all=false});
+   if(all&&!s.done.includes(s.pat)){s.done.push(s.pat);s.stars+=3;s.money+=2000;pop(`<div class="big">🌟</div><b>নকশা তৈরি হয়েছে!</b><p>${PATTERNS[s.pat][0]}<br>পুরস্কার: ৩টি তারা আর $2000</p>`,[['ঠিক আছে']])}}
+ }else{
+  const id=s.cells[k],it=get(sel);
+  if(sel==='del'){if(id){s.money+=Math.floor(get(id).c/2);s.cells[k]=null}}
+  else if(id)say(`এটা ${get(id).n} (${get(id).en})। ${get(id).t}`);
+  else if(sel==='statue'&&count('statue'))say('ট্রফি একটাই');
+  else if(s.money<it.c)say('টাকা কম। একটু অপেক্ষা করো, অথবা 📖 পড়ো চাপো');
+  else{s.money-=it.c;s.cells[k]=sel;say(`📖 ${it.n} = ${it.en} — ${it.t}`);checkGoal()}
+ }
+ save();hud();draw();
+}
+function quiz(){
+ const list=ITEMS.filter(i=>i.id!=='del'&&i.id!=='statue'),mix=()=>Math.random()-.5;
+ const ans=list[Math.random()*list.length|0],kind=Math.random()*3|0;
+ const opts=[ans,...list.filter(i=>i!==ans).sort(mix).slice(0,2)].sort(mix);
+ const q=['ছবিটার নাম কী?<div class="big">'+ans.e+'</div>',`ইংরেজিতে <b>${ans.n}</b> কী?`,`<b>${ans.en}</b> মানে কী?`][kind];
+ const pay=100+s.stars*20;
+ pop(q,opts.map(o=>[kind===1?o.en:o.n,()=>{
+  if(o===ans){s.money+=pay;s.stars++;save();hud();pop(`<div class="big">✅</div>ঠিক! $${pay} আর ⭐<p>${ans.n} = ${ans.en}<br>${ans.t}</p>`,[['আরেকটা',quiz],['শহরে যাও']])}
+  else pop(`<div class="big">🤔</div>আবার চেষ্টা করো<p>${ans.e} ${ans.n} = ${ans.en}</p>`,[['আরেকটা',quiz],['শহরে যাও']]);
+ }]).concat([['বন্ধ করো']]));
+}
+function bar(){
+ const B=$('bar');B.innerHTML='';
+ const add=(html,on,fn,cls)=>{const b=document.createElement('button');b.className='b'+(on?' on':'')+(cls||'');b.innerHTML=html;b.onclick=()=>{fn();const x=B.scrollLeft;bar();B.scrollLeft=x;hud();draw()};B.appendChild(b)};
+ if(mode==='city')ITEMS.forEach(it=>{
+  const lock=it.id==='statue'&&!s.won;
+  add(`<b>${lock?'🔒':it.e}</b>${it.n}<br>${it.c?'$'+it.c:it.en}`,it.id===sel,()=>{if(lock)say('সব লক্ষ্য পূরণ করলে ট্রফি খুলবে');else sel=it.id},lock?' lock':'');
+ });
+ else{
+  add(`<b>🧩</b>নকশা বদলাও<br>${s.pat<0?'মুক্ত':(s.pat+1)+'/'+PATTERNS.length}`,false,()=>{s.pat=s.pat>=PATTERNS.length-1?-1:s.pat+1;s.art=arr(null);if(s.pat>=0)color=COLORS.findIndex(c=>c[2]===PATTERNS[s.pat][1]);save()});
+  COLORS.forEach((c,i)=>add(`<b style="color:${c[2]};text-shadow:0 0 2px #000">■</b>${c[0]}<br>${c[1]}`,i===color,()=>color=i));
+  add('<b>🧹</b>ব্লক তোলো<br>Remove',color<0,()=>color=-1);
+  add('<b>🗑️</b>সব মুছুন<br>Clear',false,()=>pop('পুরো নকশা মুছবে?',[['হ্যাঁ',()=>{s.art=arr(null);save();draw()}],['না']]));
+ }
+}
+function setMode(m){mode=m;rot=0;px=py=0;zoom=m==='art'?1:1.15;$('msg').style.display='none';$('rot').style.display=m==='art'?'none':'';$('tCity').className=m==='city'?'on':'';$('tArt').className=m==='art'?'on':'';bar();hud();draw()}
+$('tCity').onclick=()=>setMode('city');$('tArt').onclick=()=>setMode('art');$('tRead').onclick=quiz;
+$('zin').onclick=()=>{zoom=Math.min(3.5,zoom*1.3);draw()};
+$('zout').onclick=()=>{zoom=Math.max(.8,zoom/1.3);if(zoom<=1)px=py=0;draw()};
+$('rot').onclick=()=>{rot=(rot+1)%4;draw()};
+let down=null;
+cv.onpointerdown=e=>{down={x:e.clientX,y:e.clientY,px,py,moved:false};cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(Math.hypot(dx,dy)>10)down.moved=true;if(down.moved){px=down.px+dx;py=down.py+dy;draw()}};
+cv.onpointerup=e=>{
+ if(down&&!down.moved){
+  const r=cv.getBoundingClientRect(),u=(e.clientX-r.left-W/2-px)/T,v=(e.clientY-r.top-H/2-py)*2/T+N;
+  let a=(u+v)/2,b=(v-u)/2;if(mode==='art'){a=u/1.9+N/2;b=(e.clientY-r.top-H/2-py)/(T*1.7)+N/2}const [x,y]=rot===0?[a,b]:rot===1?[b,N-a]:rot===2?[N-a,N-b]:[N-b,a];
+  if(x>=0&&x<N&&y>=0&&y<N)tapCell((y|0)*N+(x|0));
+ }
+ down=null;
+};
+cv.onpointercancel=()=>down=null;
+addEventListener('resize',size);
+setInterval(()=>{if(!document.hidden){s.money+=income();save();hud()}},1000);
+bar();hud();size();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
