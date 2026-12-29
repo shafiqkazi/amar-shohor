@@ -40,7 +40,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none}
 <div id="tabs"><button id="tCity" class="on">🏙️ শহর</button><button id="tArt">🎨 নকশা</button><button id="tRead">📖 পড়ো</button></div>
 <div id="goal"></div>
 <div id="wrap"><canvas id="cv"></canvas><div id="msg"></div>
-<div id="zoom"><button id="zin">➕</button><button id="zout">➖</button><button id="rot">🔄</button></div></div>
+<div id="zoom"><button id="zin">➕</button><button id="zout">➖</button><button id="rot">🔄</button><button id="new" aria-label="নতুন খেলা">🆕</button></div></div>
 <div id="nav"><button class="ar" id="prev" aria-label="আগের">◀</button><div id="bar"></div><button class="ar" id="next" aria-label="পরের">▶</button></div>
 <div id="pop"><div id="card"></div></div>
 <script>
@@ -230,6 +230,7 @@ cv.onpointerup=e=>{
 };
 cv.onpointercancel=()=>down=null;
 for(const[id,d]of[['prev',-1],['next',1]])$(id).onclick=()=>$('bar').scrollBy({left:d*$('bar').clientWidth*.8,behavior:'smooth'});
+$('new').onclick=()=>pop('<div class="big">🆕</div><b>নতুন করে খেলা শুরু করবে?</b><p>শহর, টাকা আর লক্ষ্য নতুন হবে। তারা ⭐ আর নকশা থেকে যাবে।</p>',[['না, থাক'],['হ্যাঁ, নতুন খেলা',()=>{const o=s;s=fresh();s.stars=o.stars;s.art=o.art;s.pat=o.pat;s.done=o.done;sel='house';save();setMode('city')}]]);
 addEventListener('resize',size);
 setInterval(()=>{if(!document.hidden){s.money+=income();save();hud()}},1000);
 bar();hud();size();
